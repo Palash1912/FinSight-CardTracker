@@ -8,8 +8,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CardSummaryCard } from "@/components/cards/card-summary-card";
 import { CardFormDialog } from "@/components/cards/card-form-dialog";
 import { useCards } from "@/hooks/use-cards";
+import { useCardBills } from "@/hooks/use-payments";
 import type { CreditCard } from "@/lib/types";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, pooledCreditLimit } from "@/lib/utils";
 import {
   CreditCard as CardIcon,
   Plus,
@@ -26,6 +27,9 @@ export default function CardsPage() {
   const [selectedCard, setSelectedCard] = useState<CreditCard | null>(null);
 
   const { data: cards, isLoading, error, refetch } = useCards(includeArchived);
+  const { data: bills } = useCardBills();
+  const billByCard = new Map((bills ?? []).map((b) => [b.card_id, b]));
+  const cardsById = new Map((cards ?? []).map((c) => [c.id, c]));
 
   const handleOpenAdd = () => {
     setSelectedCard(null);
@@ -42,19 +46,38 @@ export default function CardsPage() {
   const archivedCards = cards?.filter((c) => c.status === "archived") || [];
   const displayCards = includeArchived ? cards || [] : activeCards;
 
-  const totalLimit = activeCards.reduce(
-    (acc, c) => acc + (parseFloat(c.credit_limit) || 0),
-    0
-  );
+  // Cards from the same issuer share one credit limit: count each issuer group once.
+  const totalLimit = pooledCreditLimit(activeCards);
   const totalBalance = activeCards.reduce(
     (acc, c) => acc + (parseFloat(c.current_balance) || 0),
     0
   );
-  const totalAvailable = activeCards.reduce(
-    (acc, c) => acc + (parseFloat(c.available_credit) || (parseFloat(c.credit_limit) - parseFloat(c.current_balance))),
-    0
-  );
+  const totalAvailable = Math.max(0, totalLimit - totalBalance);
   const overallUtilization = totalLimit > 0 ? (totalBalance / totalLimit) * 100 : 0;
+
+  // Group cards by issuer (cards from one issuer share a limit). Show the big issuers in a fixed order.
+  const ISSUER_ORDER = ["icici", "axis", "hsbc", "scapia"];
+  const issuerKey = (issuer: string) => issuer.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  const groupMap = new Map<string, CreditCard[]>();
+  for (const card of displayCards) {
+    const key = issuerKey(card.issuer);
+    groupMap.set(key, [...(groupMap.get(key) ?? []), card]);
+  }
+  const issuerGroups = Array.from(groupMap.entries())
+    .sort(([a], [b]) => {
+      const ia = ISSUER_ORDER.indexOf(a);
+      const ib = ISSUER_ORDER.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    })
+    .map(([key, groupCards]) => {
+      const activeInGroup = groupCards.filter((c) => c.status === "active");
+      return {
+        key,
+        label: groupCards[0].issuer,
+        cards: groupCards,
+        limit: pooledCreditLimit(activeInGroup),
+      };
+    });
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -183,13 +206,38 @@ export default function CardsPage() {
                 </Button>
               </Card>
             ) : (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {displayCards.map((card) => (
-                  <CardSummaryCard
-                    key={card.id}
-                    card={card}
-                    onEdit={handleOpenEdit}
-                  />
+              <div className="space-y-10">
+                {issuerGroups.map((group) => (
+                  <section key={group.key} className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/60 px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="h-9 w-1 rounded-full bg-primary" />
+                        <div>
+                          <h2 className="text-base font-semibold text-foreground">{group.label}</h2>
+                          <p className="text-xs text-muted-foreground">
+                            {group.cards.length} {group.cards.length === 1 ? "card" : "cards"}
+                            {group.cards.length > 1 ? " · one shared limit" : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-muted-foreground">Shared credit limit</p>
+                        <p className="text-base font-semibold text-foreground">{formatCurrency(group.limit)}</p>
+                      </div>
+                    </div>
+                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                      {group.cards.map((card) => (
+                        <CardSummaryCard
+                          key={card.id}
+                          card={card}
+                          bill={billByCard.get(card.id)}
+                          billedWith={card.bill_card_id ? cardsById.get(card.bill_card_id) ?? null : null}
+                          sharesBillWith={activeCards.filter((c) => c.bill_card_id === card.id)}
+                          onEdit={handleOpenEdit}
+                        />
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
             )}

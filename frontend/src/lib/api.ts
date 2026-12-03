@@ -1,4 +1,6 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+import { clearToken, getToken } from "@/lib/auth";
+const API_HOST = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const BASE_URL = `${API_HOST}/api/v1`;
 
 /**
  * Custom error class for API errors with status code and message.
@@ -46,12 +48,22 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     Object.assign(headers, options.headers);
   }
 
+  const token = getToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   const response = await fetch(`${BASE_URL}${path}`, {
     ...options,
     headers,
   });
 
   if (!response.ok) {
+    // Session expired or revoked: sign out and go to the login page (not for login itself).
+    if (response.status === 401 && !path.startsWith("/auth/") && typeof window !== "undefined") {
+      clearToken();
+      window.location.href = "/login";
+    }
     let message = `Request failed with status ${response.status}`;
     try {
       message = messageFromBody(await response.json(), message);

@@ -1,19 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
+import { Sidebar } from "@/components/layout/sidebar";
+import { Header } from "@/components/layout/header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
 import {
-  useRewardCaps,
   useRewardPrograms,
   useRewardSummary,
   useSeedRewards,
 } from "@/hooks/use-rewards";
 import { PurchaseSimulator } from "@/components/rewards/purchase-simulator";
-import { CapUtilizationList } from "@/components/rewards/cap-utilization-card";
 import { RewardReconciliationView } from "@/components/rewards/reward-reconciliation-view";
+import { MonthlyEarnings } from "@/components/rewards/monthly-earnings";
+import { StatementPoints } from "@/components/rewards/statement-points";
 import {
   Gift,
   Coins,
@@ -23,17 +25,18 @@ import {
   RefreshCw,
   CheckCircle,
   Percent,
-  Sliders,
   ChevronRight,
   FileCheck2,
+  BarChart3,
 } from "lucide-react";
 
 export default function RewardsPage() {
-  const [activeTab, setActiveTab] = useState<"advisor" | "reconciliation" | "caps" | "programs">("advisor");
+  const [activeTab, setActiveTab] = useState<"advisor" | "earnings" | "reconciliation" | "programs">("earnings");
   const [seedSuccessMsg, setSeedSuccessMsg] = useState<string | null>(null);
+  // Year shared by Monthly Earnings and the statement points table.
+  const [earningsYear, setEarningsYear] = useState(new Date().getFullYear());
 
   const { data: summary, isLoading: summaryLoading } = useRewardSummary();
-  const { data: caps = [], isLoading: capsLoading } = useRewardCaps();
   const { data: programs = [], isLoading: programsLoading } = useRewardPrograms();
   const seedMutation = useSeedRewards();
 
@@ -48,11 +51,16 @@ export default function RewardsPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="flex h-screen overflow-hidden bg-background">
+      <Sidebar />
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <Header title="Rewards" />
+        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+          <div className="mx-auto max-w-7xl space-y-8">
       {/* Page Title & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Rewards Intelligence</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Rewards Intelligence</h1>
           <p className="text-muted-foreground text-sm mt-1">
             Pre-purchase card advisor, live spend cap tracking, and versioned bank reward rules.
           </p>
@@ -152,6 +160,17 @@ export default function RewardsPage() {
       {/* Navigation Tabs */}
       <div className="flex border-b">
         <button
+          onClick={() => setActiveTab("earnings")}
+          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+            activeTab === "earnings"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          Monthly Earnings
+        </button>
+        <button
           onClick={() => setActiveTab("advisor")}
           className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
             activeTab === "advisor"
@@ -174,17 +193,6 @@ export default function RewardsPage() {
           Reconciliation Audit
         </button>
         <button
-          onClick={() => setActiveTab("caps")}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
-            activeTab === "caps"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Sliders className="w-4 h-4" />
-          Reward Cap Utilization ({caps.length})
-        </button>
-        <button
           onClick={() => setActiveTab("programs")}
           className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
             activeTab === "programs"
@@ -200,21 +208,16 @@ export default function RewardsPage() {
       {/* Tab 1: Pre-Purchase Simulator */}
       {activeTab === "advisor" && <PurchaseSimulator />}
 
-      {/* Tab 2: Reward Reconciliation Audit */}
-      {activeTab === "reconciliation" && <RewardReconciliationView />}
-
-      {/* Tab 3: Cap Trackers */}
-      {activeTab === "caps" && (
-        <div className="space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold">Active Cap Monitoring</h2>
-            <p className="text-xs text-muted-foreground">
-              Tracks consumed vs remaining benefits across calendar months, quarters, and billing cycles.
-            </p>
-          </div>
-          <CapUtilizationList caps={caps} isLoading={capsLoading} />
+      {/* Tab 2: Monthly earnings per card */}
+      {activeTab === "earnings" && (
+        <div className="space-y-6">
+          <MonthlyEarnings year={earningsYear} onYearChange={setEarningsYear} />
+          <StatementPoints year={earningsYear} />
         </div>
       )}
+
+      {/* Tab 3: Reward Reconciliation Audit */}
+      {activeTab === "reconciliation" && <RewardReconciliationView />}
 
       {/* Tab 3: Configured Reward Rules */}
       {activeTab === "programs" && (
@@ -324,6 +327,9 @@ export default function RewardsPage() {
           )}
         </div>
       )}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

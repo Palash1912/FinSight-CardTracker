@@ -10,7 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useTransactions, useUpdateTransaction } from "@/hooks/use-transactions";
 import { useCards } from "@/hooks/use-cards";
+import { useStatements } from "@/hooks/use-statements";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { isCashbackTxn, txnTypeLabel } from "@/lib/transactions";
 import type { Transaction } from "@/lib/types";
 import {
   ArrowLeftRight,
@@ -20,6 +22,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldAlert,
+  X,
+  RotateCcw,
 } from "lucide-react";
 
 const CATEGORIES = [
@@ -44,19 +48,47 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const [selectedCardId, setSelectedCardId] = useState<string>(initialCardId || "");
+  const [selectedStatementId, setSelectedStatementId] = useState<string>(initialStatementId || "");
+  const [selectedMonth, setSelectedMonth] = useState<string>("");
   const [selectedType, setSelectedType] = useState<"all" | "debit" | "credit">("all");
   const [page, setPage] = useState(1);
   const pageSize = 25;
 
-  const { data: cards } = useCards(true);
+  const { data: cards } = useCards();
+  const { data: statements } = useStatements();
   const updateMutation = useUpdateTransaction();
+
+  // Compute startDate & endDate from selected month (e.g. "2026-11" -> "2026-11-01" to "2026-11-30")
+  const { startDate, endDate } = React.useMemo(() => {
+    if (!selectedMonth) return { startDate: undefined, endDate: undefined };
+    const [year, month] = selectedMonth.split("-").map(Number);
+    const start = `${selectedMonth}-01`;
+    const lastDay = new Date(year, month, 0).getDate();
+    const end = `${selectedMonth}-${String(lastDay).padStart(2, "0")}`;
+    return { startDate: start, endDate: end };
+  }, [selectedMonth]);
+
+  // Generate list of previous 18 months for the filter dropdown
+  const monthOptions = React.useMemo(() => {
+    const options: { value: string; label: string }[] = [];
+    const now = new Date();
+    for (let i = 0; i < 18; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+      options.push({ value: val, label });
+    }
+    return options;
+  }, []);
 
   const { data, isLoading, error, refetch } = useTransactions({
     search: search.trim() || undefined,
     category: selectedCategory !== "All Categories" ? selectedCategory : undefined,
     cardId: selectedCardId || undefined,
-    statementId: initialStatementId,
+    statementId: selectedStatementId || undefined,
     txnType: selectedType !== "all" ? selectedType : undefined,
+    startDate,
+    endDate,
     page,
     pageSize,
   });
@@ -64,6 +96,25 @@ export default function TransactionsPage() {
   const getCardInfo = (cardId: string) => {
     return cards?.find((c) => c.id === cardId);
   };
+
+  const handleResetFilters = () => {
+    setSearch("");
+    setSelectedCategory("All Categories");
+    setSelectedCardId("");
+    setSelectedStatementId("");
+    setSelectedMonth("");
+    setSelectedType("all");
+    setPage(1);
+  };
+
+  const hasActiveFilters = Boolean(
+    search ||
+      selectedCategory !== "All Categories" ||
+      selectedCardId ||
+      selectedStatementId ||
+      selectedMonth ||
+      selectedType !== "all"
+  );
 
   const handleCategoryChange = async (txn: Transaction, newCategory: string) => {
     try {
@@ -92,25 +143,31 @@ export default function TransactionsPage() {
                   Transaction Management
                 </h1>
                 <p className="text-sm text-muted-foreground mt-1">
-                  View, categorize, and audit imported card transactions.
+                  View, categorize, and audit imported card transactions across all months and statements.
                 </p>
               </div>
 
-              {initialStatementId && (
-                <Badge variant="outline" className="h-7 px-3 text-xs">
-                  Filtered by Statement: {initialStatementId.slice(0, 8)}...
-                </Badge>
+              {hasActiveFilters && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="gap-1.5 h-8 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset All Filters
+                </Button>
               )}
             </div>
 
             {/* Filters Bar */}
             <Card className="p-4 border-border/80">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                 {/* Search */}
                 <div className="relative">
                   <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Search merchant or description..."
+                    placeholder="Search merchant..."
                     className="pl-9"
                     value={search}
                     onChange={(e) => {
@@ -133,9 +190,50 @@ export default function TransactionsPage() {
                     <option value="">All Cards</option>
                     {cards?.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.issuer} {c.card_name} (•••• {c.last_four_digits})
+                        {c.card_name} (•••• {c.last_four_digits})
                       </option>
                     ))}
+                  </select>
+                </div>
+
+                {/* Month Selection Filter */}
+                <div>
+                  <select
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    value={selectedMonth}
+                    onChange={(e) => {
+                      setSelectedMonth(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All Months</option>
+                    {monthOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Statement Filter */}
+                <div>
+                  <select
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring truncate"
+                    value={selectedStatementId}
+                    onChange={(e) => {
+                      setSelectedStatementId(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All Statements</option>
+                    {statements?.map((s) => {
+                      const c = getCardInfo(s.card_id);
+                      return (
+                        <option key={s.id} value={s.id}>
+                          {c ? c.card_name : "Card"} • {formatDate(s.statement_date)}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -203,6 +301,62 @@ export default function TransactionsPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Active Filter Badges */}
+              {hasActiveFilters && (
+                <div className="mt-3 pt-3 border-t flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span>Active Filters:</span>
+                  {selectedMonth && (
+                    <Badge variant="outline" className="gap-1 bg-primary/5 text-primary border-primary/30">
+                      <Calendar className="h-3 w-3" />
+                      Month: {monthOptions.find((m) => m.value === selectedMonth)?.label}
+                      <button onClick={() => setSelectedMonth("")} className="hover:text-foreground ml-1">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                  {selectedStatementId && (
+                    <Badge variant="outline" className="gap-1 bg-primary/5 text-primary border-primary/30">
+                      Statement Filtered
+                      <button onClick={() => setSelectedStatementId("")} className="hover:text-foreground ml-1">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                  {selectedCardId && (
+                    <Badge variant="outline" className="gap-1">
+                      Card: {cards?.find((c) => c.id === selectedCardId)?.card_name}
+                      <button onClick={() => setSelectedCardId("")} className="hover:text-foreground ml-1">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                  {selectedCategory !== "All Categories" && (
+                    <Badge variant="outline" className="gap-1">
+                      Category: {selectedCategory}
+                      <button onClick={() => setSelectedCategory("All Categories")} className="hover:text-foreground ml-1">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                  {selectedType !== "all" && (
+                    <Badge variant="outline" className="gap-1">
+                      Type: {selectedType.toUpperCase()}
+                      <button onClick={() => setSelectedType("all")} className="hover:text-foreground ml-1">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                  {search && (
+                    <Badge variant="outline" className="gap-1">
+                      &quot;{search}&quot;
+                      <button onClick={() => setSearch("")} className="hover:text-foreground ml-1">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )}
+                </div>
+              )}
             </Card>
 
             {/* Transactions Table */}
@@ -268,7 +422,7 @@ export default function TransactionsPage() {
                                   <div className="font-medium text-foreground">
                                     {card.issuer}
                                     <span className="ml-1 text-muted-foreground font-mono text-[11px]">
-                                      •••• {card.last_four_digits}
+                                      •••• {tx.card_last_four ?? card.last_four_digits}
                                     </span>
                                   </div>
                                 ) : (
@@ -316,8 +470,14 @@ export default function TransactionsPage() {
                                   {!isDebit && "+"}
                                   {formatCurrency(tx.amount)}
                                 </span>
-                                <span className="ml-1 text-[10px] text-muted-foreground uppercase">
-                                  {tx.txn_type}
+                                <span
+                                  className={
+                                    isCashbackTxn(tx)
+                                      ? "ml-1 text-[10px] font-medium uppercase text-emerald-600 dark:text-emerald-400"
+                                      : "ml-1 text-[10px] text-muted-foreground uppercase"
+                                  }
+                                >
+                                  {txnTypeLabel(tx)}
                                 </span>
                               </td>
                             </tr>

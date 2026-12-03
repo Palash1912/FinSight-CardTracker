@@ -51,6 +51,19 @@ export default function StatementReviewPage() {
 
   const card = cards?.find((c) => c.id === statement?.card_id);
 
+  // Detect if this is an older statement compared to the card's active statement date
+  const isHistoricalStatement = Boolean(
+    card?.current_statement_date &&
+      statement?.statement_date &&
+      statement.statement_date < card.current_statement_date
+  );
+
+  React.useEffect(() => {
+    if (isHistoricalStatement) {
+      setUpdateBalance(false);
+    }
+  }, [isHistoricalStatement]);
+
   const toggleExclude = (txId: string) => {
     setExcludedIds((prev) =>
       prev.includes(txId) ? prev.filter((id) => id !== txId) : [...prev, txId]
@@ -136,9 +149,15 @@ export default function StatementReviewPage() {
     .filter((t) => t.txn_type === "credit")
     .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
 
+  const openingBal = parseFloat(statement.opening_balance) || 0;
   const activeNet = activeDebits - activeCredits;
+  const activeNetWithOpening = openingBal + activeNet;
   const targetDue = parseFloat(statement.total_amount_due) || 0;
-  const isReconciled = targetDue > 0 ? Math.abs(activeNet - targetDue) < 1.0 : true;
+
+  const matchesWithOpening =
+    openingBal > 0 && Math.abs(activeNetWithOpening - targetDue) < 1.0;
+  const matchesDirect = Math.abs(activeNet - targetDue) < 1.0;
+  const isReconciled = targetDue > 0 ? matchesDirect || matchesWithOpening : true;
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -235,26 +254,35 @@ export default function StatementReviewPage() {
                   </div>
 
                   <div className="rounded-xl bg-muted/40 p-3.5 border">
-                    <span className="text-xs text-muted-foreground">Net Calculated</span>
+                    <span className="text-xs text-muted-foreground">
+                      {matchesWithOpening ? "Net Calc. (with Opening)" : "Net Calculated"}
+                    </span>
                     <div className="text-lg font-bold text-foreground mt-0.5">
-                      {formatCurrency(activeNet)}
+                      {formatCurrency(matchesWithOpening ? activeNetWithOpening : activeNet)}
                     </div>
                   </div>
                 </div>
 
                 {/* Import options */}
-                <div className="mt-4 pt-4 border-t flex items-center justify-between text-xs text-muted-foreground">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={updateBalance}
-                      onChange={(e) => setUpdateBalance(e.target.checked)}
-                      className="rounded border-input text-primary focus:ring-primary h-4 w-4"
-                    />
-                    <span className="font-medium text-foreground">
-                      Update card outstanding balance to statement total ({formatCurrency(statement.total_amount_due)})
-                    </span>
-                  </label>
+                <div className="mt-4 pt-4 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <div className="space-y-1">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={updateBalance}
+                        onChange={(e) => setUpdateBalance(e.target.checked)}
+                        className="rounded border-input text-primary focus:ring-primary h-4 w-4"
+                      />
+                      <span className="font-medium text-foreground">
+                        Update card outstanding balance to statement total ({formatCurrency(statement.total_amount_due)})
+                      </span>
+                    </label>
+                    {isHistoricalStatement && (
+                      <p className="text-[11px] text-amber-600 dark:text-amber-400 pl-6">
+                        Notice: This is a previous month statement. A newer statement ({formatDate(card?.current_statement_date)}) exists, so unchecking this preserves your current balance.
+                      </p>
+                    )}
+                  </div>
                   <span>
                     Showing {activeTransactions.length} of {statement.transactions.length} extracted transactions
                   </span>

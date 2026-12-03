@@ -7,7 +7,12 @@ export interface TransactionFilters {
   statementId?: string;
   category?: string;
   merchant?: string;
+  merchantKey?: string;
   txnType?: "debit" | "credit";
+  startDate?: string;
+  endDate?: string;
+  /** "statement" filters by billing cycle (statement date) instead of the charge date. */
+  dateBasis?: "statement" | "transaction";
   search?: string;
   page?: number;
   pageSize?: number;
@@ -22,13 +27,21 @@ export interface TransactionsResponse {
 
 export const TRANSACTIONS_QUERY_KEY = ["transactions"];
 
-export function useTransactions(filters: TransactionFilters = {}) {
+export function useTransactions(
+  filters: TransactionFilters = {},
+  options: { enabled?: boolean } = {}
+) {
   const queryParams = new URLSearchParams();
   if (filters.cardId) queryParams.set("card_id", filters.cardId);
   if (filters.statementId) queryParams.set("statement_id", filters.statementId);
   if (filters.category) queryParams.set("category", filters.category);
   if (filters.merchant) queryParams.set("merchant", filters.merchant);
+  if (filters.merchantKey) queryParams.set("merchant_key", filters.merchantKey);
   if (filters.txnType) queryParams.set("txn_type", filters.txnType);
+  if (filters.startDate) queryParams.set("start_date", filters.startDate);
+  if (filters.endDate) queryParams.set("end_date", filters.endDate);
+  if (filters.dateBasis && filters.dateBasis !== "transaction")
+    queryParams.set("date_basis", filters.dateBasis);
   if (filters.search) queryParams.set("search", filters.search);
   if (filters.page) queryParams.set("page", String(filters.page));
   if (filters.pageSize) queryParams.set("page_size", String(filters.pageSize));
@@ -39,6 +52,7 @@ export function useTransactions(filters: TransactionFilters = {}) {
   return useQuery<TransactionsResponse>({
     queryKey: [...TRANSACTIONS_QUERY_KEY, filters],
     queryFn: () => api.get<TransactionsResponse>(path),
+    enabled: options.enabled ?? true,
   });
 }
 

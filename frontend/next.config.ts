@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // output: "standalone", // Enable for production Docker builds
+  devIndicators: false,
 
   async rewrites() {
     return [

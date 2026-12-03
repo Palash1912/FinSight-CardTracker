@@ -69,3 +69,10 @@
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 }
+
+/* Recharts draws axis labels as SVG text, which does not inherit the app font. */
+.recharts-wrapper text,
+.recharts-legend-wrapper,
+.recharts-tooltip-wrapper {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}

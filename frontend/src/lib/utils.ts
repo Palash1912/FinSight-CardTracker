@@ -19,9 +19,28 @@ export function formatCurrency(amount: number | string, currency: string = "INR"
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(num);
+}
+
+/**
+ * Total credit limit across cards. Cards from the same issuer share one limit, so each
+ * issuer group (first word of the issuer, lowercased) counts once at its largest limit.
+ * Mirrors backend/app/services/credit_limits.py.
+ */
+export function pooledCreditLimit(
+  cards: { issuer: string; credit_limit: string | number }[]
+): number {
+  const byGroup = new Map<string, number>();
+  for (const c of cards) {
+    const key = (c.issuer.trim().toLowerCase().split(/\s+/)[0]) ?? "";
+    const limit = typeof c.credit_limit === "string" ? parseFloat(c.credit_limit) || 0 : c.credit_limit;
+    byGroup.set(key, Math.max(byGroup.get(key) ?? 0, limit));
+  }
+  let total = 0;
+  for (const v of byGroup.values()) total += v;
+  return total;
 }
 
 /**

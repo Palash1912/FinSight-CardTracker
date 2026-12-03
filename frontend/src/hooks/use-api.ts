@@ -8,7 +8,7 @@ import type { HealthResponse } from "@/lib/types";
 export function useHealth() {
   return useQuery<HealthResponse>({
     queryKey: ["health"],
-    queryFn: () => api.get<HealthResponse>("/api/v1/health"),
+    queryFn: () => api.get<HealthResponse>("/health"),
     retry: false,
   });
 }

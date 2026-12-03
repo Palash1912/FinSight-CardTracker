@@ -47,6 +47,21 @@ export function useGmailCallback() {
 }
 
 /**
+ * Connect an email account in sandbox/local simulation mode.
+ */
+export function useSandboxConnect() {
+  const queryClient = useQueryClient();
+
+  return useMutation<EmailConnectionRead, Error, { email_address?: string } | void>({
+    mutationFn: (payload) =>
+      api.post<EmailConnectionRead>("/email/sandbox-connect", payload || {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: EMAIL_CONNECTIONS_KEY });
+    },
+  });
+}
+
+/**
  * Trigger statement sync from connected email.
  */
 export function useSyncGmail() {

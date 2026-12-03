@@ -30,6 +30,10 @@ export interface CreditCard {
   available_credit: Money;
   annual_fee: Money;
   status: CardStatus;
+  current_statement_date?: string;
+  current_due_date?: string;
+  /** Card whose statement bills this card (one statement for several cards). */
+  bill_card_id?: string | null;
   next_statement_date: string;
   next_due_date: string;
   created_at: string;
@@ -71,6 +75,7 @@ export interface Transaction {
   original_description: string;
   cleaned_description: string;
   merchant_name: string | null;
+  merchant_key?: string | null;
   category: string;
   amount: Money;
   currency: string;
@@ -80,6 +85,7 @@ export interface Transaction {
   status: "pending" | "posted" | "reconciled";
   source_page?: number | null;
   source_row?: number | null;
+  card_last_four?: string | null;
   created_at: string;
   updated_at: string | null;
 }
@@ -146,6 +152,7 @@ export type PaymentMethod =
   | "auto_debit"
   | "cheque"
   | "cash"
+  | "card_credit"
   | "other";
 
 export type BillStatus = "PAID" | "PARTIALLY_PAID" | "UNPAID" | "NO_BILL";
@@ -400,14 +407,35 @@ export interface EmailImportRead {
   subject: string;
   received_at: string;
   attachment_name: string;
-  status: "discovered" | "downloaded" | "ingested" | "skipped_duplicate" | "failed";
+  status:
+    | "discovered"
+    | "downloaded"
+    | "ingested"
+    | "skipped_duplicate"
+    | "failed"
+    | "password_required"
+    | "payment_recorded"
+    | "credit_recorded"
+    | "covered_by_statement"
+    | "ignored";
   error_message: string | null;
   created_at: string;
+  issuer: string | null;
+}
+
+export interface StatementPasswordStatus {
+  issuer: string;
+  issuer_label: string;
+  label: string;
+  updated_at: string | null;
 }
 
 export interface GmailAuthUrlResponse {
   auth_url: string;
   state: string;
+  configured?: boolean;
+  client_id?: string | null;
+  redirect_uri?: string | null;
 }
 
 export interface GmailSyncRequest {
@@ -422,6 +450,8 @@ export interface GmailSyncResponse {
   attachments_downloaded: number;
   statements_created: number;
   duplicates_skipped: number;
+  payments_recorded?: number;
+  credits_recorded?: number;
   errors: string[];
 }
 
@@ -507,7 +537,123 @@ export interface DiscrepancyReportResponse {
   items: DiscrepancyReportItem[];
 }
 
+/** Spend for one card in one month (YYYY-MM). */
+export interface CardMonthSpendPoint {
+  month: string;
+  card_id: string;
+  card_name: string;
+  issuer: string;
+  last_four_digits: string;
+  total_spend: Money;
+  total_credits: Money;
+  total_cashback: Money;
+  transaction_count: number;
+}
 
+/** Combined usage for a calendar year. */
+/** Reward points earned by one card in one billing-cycle month. */
+export interface RewardMonthPoint {
+  month: string;
+  card_id: string;
+  card_name: string;
+  issuer: string;
+  last_four_digits: string;
+  points: Money;
+  points_value: Money;
+}
 
+export interface RewardDrillItem {
+  kind: "points" | "cashback";
+  transaction_id: string | null;
+  transaction_date: string;
+  statement_date: string | null;
+  merchant: string;
+  description: string;
+  category: string;
+  amount: Money;
+  rule_name: string | null;
+  rate: Money | null;
+  points: Money;
+  inr_value: Money;
+}
 
+export interface YearOverview {
+  year: number;
+  total_spend: Money;
+  total_credits: Money;
+  total_cashback: Money;
+  average_monthly_spend: Money;
+  highest_month: string | null;
+  highest_month_spend: Money;
+  active_cards: number;
+  transaction_count: number;
+}
 
+/** One merchant aggregated across a year. */
+export interface MerchantYearPoint {
+  merchant_key: string;
+  merchant_name: string;
+  category: string;
+  total_spend: Money;
+  transaction_count: number;
+  average_ticket: Money;
+  first_date: string;
+  last_date: string;
+  cards: string[];
+  monthly_spend: Money[];
+}
+
+/** Points balance from one statement's reward box, with the points printed beside its purchases. */
+export interface StatementPointsItem {
+  card_id: string;
+  card_label: string;
+  statement_date: string;
+  /** Null when the issuer's statement prints no balance (e.g. Scapia). */
+  opening_points: Money | null;
+  earned_points: Money;
+  disbursed_points: Money | null;
+  adjusted_points: Money | null;
+  closing_points: Money | null;
+  row_points: Money;
+  bonus_points: Money;
+}
+
+/** Totals for one calendar year, used by the Analytics "Overall" tab. */
+export interface OverallYear {
+  year: number;
+  total_spend: Money;
+  total_credits: Money;
+  total_cashback: Money;
+  transaction_count: number;
+  average_monthly_spend: Money;
+  highest_month: string | null;
+  highest_month_spend: Money;
+  points: Money;
+  points_value: Money;
+}
+
+/** Combined totals across every year with statements. */
+export interface OverallSummary {
+  years: OverallYear[];
+  total_spend: Money;
+  total_credits: Money;
+  total_cashback: Money;
+  transaction_count: number;
+  total_points: Money;
+  total_points_value: Money;
+  average_per_year: Money;
+  highest_year: number | null;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  display_name: string | null;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: AuthUser;
+  /** Shown once at signup and after a reset; never returned again. */
+  recovery_code: string | null;
+}

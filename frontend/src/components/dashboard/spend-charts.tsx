@@ -38,13 +38,28 @@ const CATEGORY_COLORS = [
 
 export function SpendCharts() {
   const { data: monthlyData, isLoading: monthlyLoading } = useMonthlySpend();
-  const { data: categoryData, isLoading: categoryLoading } = useCategorySpend();
+  const currentYear = new Date().getFullYear();
+  const { data: categoryData, isLoading: categoryLoading } = useCategorySpend(
+    undefined,
+    `${currentYear}-01-01`,
+    `${currentYear}-12-31`,
+  );
   const { data: cardData, isLoading: cardLoading } = useCardSpend();
 
-  const formattedMonthly = monthlyData?.map((m) => ({
-    name: m.month,
-    spend: parseFloat(m.total_spend) || 0,
-  })) || [];
+  // Always show the current calendar year, Jan to Dec. Months with no
+  // transactions are filled with zero so the trend keeps its full shape.
+  const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const spendByMonth = new Map<number, number>();
+  for (const m of monthlyData ?? []) {
+    const [y, mo] = m.month.split("-").map(Number);
+    if (y === currentYear && mo >= 1 && mo <= 12) {
+      spendByMonth.set(mo, parseFloat(m.total_spend) || 0);
+    }
+  }
+  const formattedMonthly = MONTH_SHORT.map((label, i) => ({
+    name: label,
+    spend: spendByMonth.get(i + 1) ?? 0,
+  }));
 
   const formattedCategory = categoryData?.map((c) => ({
     name: c.category,
@@ -72,7 +87,7 @@ export function SpendCharts() {
             <TrendingUp className="h-4 w-4 text-primary" />
             Monthly Spending Trend
           </CardTitle>
-          <span className="text-xs text-muted-foreground">Debits over time</span>
+          <span className="text-xs text-muted-foreground">Debits, {new Date().getFullYear()}</span>
         </CardHeader>
         <CardContent className="pt-2">
           {monthlyLoading ? (
@@ -142,7 +157,7 @@ export function SpendCharts() {
             <PieIcon className="h-4 w-4 text-emerald-500" />
             Spend by Category
           </CardTitle>
-          <span className="text-xs text-muted-foreground">All cards</span>
+          <span className="text-xs text-muted-foreground">All cards, {currentYear}</span>
         </CardHeader>
         <CardContent className="pt-2">
           {categoryLoading ? (

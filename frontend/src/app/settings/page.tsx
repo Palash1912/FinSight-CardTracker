@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
+import { RecoveryCodeCard } from "@/components/settings/recovery-code-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -80,6 +81,7 @@ export default function SettingsPage() {
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-4xl space-y-8">
+            <RecoveryCodeCard />
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 Settings & Data Sovereignty

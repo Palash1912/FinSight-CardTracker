@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ReceiptText, ArrowRight } from "lucide-react";
 import { useTransactions } from "@/hooks/use-transactions";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { isCashbackTxn, txnTypeLabel } from "@/lib/transactions";
 
 export function RecentTransactions() {
   const { data, isLoading } = useTransactions({ pageSize: 5 });
@@ -86,7 +87,7 @@ export function RecentTransactions() {
                       {formatCurrency(tx.amount)}
                     </span>
                     <span className="ml-1 text-[10px] text-muted-foreground uppercase">
-                      {tx.txn_type}
+                      {txnTypeLabel(tx)}
                     </span>
                   </td>
                 </tr>

@@ -23,11 +23,15 @@ import {
   CheckCircle,
   Clock,
   ShieldAlert,
+  RotateCcw,
+  Filter,
 } from "lucide-react";
 
 export default function StatementsPage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [selectedCardId, setSelectedCardId] = useState<string>("");
+  const [selectedMonth, setSelectedMonth] = useState<string>("");
 
   const { data: statements, isLoading, error, refetch } = useStatements();
   const { data: cards } = useCards(true);
@@ -35,6 +39,33 @@ export default function StatementsPage() {
 
   const getCardInfo = (cardId: string) => {
     return cards?.find((c) => c.id === cardId);
+  };
+
+  // Distinct months present in uploaded statements
+  const availableMonths = React.useMemo(() => {
+    if (!statements) return [];
+    const set = new Set<string>();
+    for (const s of statements) {
+      if (s.statement_date) {
+        set.add(s.statement_date.slice(0, 7)); // "YYYY-MM"
+      }
+    }
+    return Array.from(set).sort().reverse();
+  }, [statements]);
+
+  const filteredStatements = statements?.filter((s) => {
+    if (selectedCardId && s.card_id !== selectedCardId) return false;
+    if (selectedMonth && s.statement_date && !s.statement_date.startsWith(selectedMonth)) {
+      return false;
+    }
+    return true;
+  });
+
+  const hasActiveFilters = Boolean(selectedCardId || selectedMonth);
+
+  const handleResetFilters = () => {
+    setSelectedCardId("");
+    setSelectedMonth("");
   };
 
   const handleDelete = async (id: string) => {
@@ -105,6 +136,68 @@ export default function StatementsPage() {
             {/* Automated Gmail Statement Ingestion */}
             <GmailSyncCard />
 
+            {/* Filter Bar for statements by Card and Billing Month */}
+            {statements && statements.length > 0 && (
+              <Card className="p-3 border-border/80">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Filter className="h-3.5 w-3.5 text-primary" /> Filter:
+                    </div>
+
+                    {/* Card Filter */}
+                    <select
+                      className="h-8 rounded-md border border-input bg-background px-2.5 py-1 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      value={selectedCardId}
+                      onChange={(e) => setSelectedCardId(e.target.value)}
+                    >
+                      <option value="">All Cards ({cards?.length || 0})</option>
+                      {cards?.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.card_name} (•••• {c.last_four_digits})
+                        </option>
+                      ))}
+                    </select>
+
+                    {/* Month / Period Filter */}
+                    <select
+                      className="h-8 rounded-md border border-input bg-background px-2.5 py-1 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-medium"
+                      value={selectedMonth}
+                      onChange={(e) => setSelectedMonth(e.target.value)}
+                    >
+                      <option value="">All Statement Months</option>
+                      {availableMonths.map((ym) => {
+                        const [y, m] = ym.split("-").map(Number);
+                        const d = new Date(y, m - 1, 1);
+                        const label = d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+                        return (
+                          <option key={ym} value={ym}>
+                            {label}
+                          </option>
+                        );
+                      })}
+                    </select>
+
+                    {hasActiveFilters && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleResetFilters}
+                        className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground gap-1"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+
+                  <span className="text-xs text-muted-foreground self-end sm:self-center">
+                    Showing {filteredStatements?.length || 0} of {statements.length} statements
+                  </span>
+                </div>
+              </Card>
+            )}
+
             {/* Content states */}
             {isLoading ? (
               <div className="space-y-3">
@@ -125,25 +218,34 @@ export default function StatementsPage() {
                   Retry
                 </Button>
               </Card>
-            ) : !statements || statements.length === 0 ? (
+            ) : !filteredStatements || filteredStatements.length === 0 ? (
               <Card className="border-dashed p-12 text-center">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <FileText className="h-8 w-8" />
                 </div>
                 <h3 className="mt-4 text-lg font-semibold text-foreground">
-                  No statements uploaded yet
+                  {hasActiveFilters ? "No statements matching filters" : "No statements uploaded yet"}
                 </h3>
                 <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-                  Upload PDF bank statements from ICICI, HDFC, HSBC, or other banks to automatically extract and categorize transactions.
+                  {hasActiveFilters
+                    ? "Try adjusting your card or statement month filter."
+                    : "Upload PDF bank statements from ICICI, HDFC, HSBC, or other banks to automatically extract and categorize transactions."}
                 </p>
-                <Button onClick={() => setUploadOpen(true)} className="mt-6 gap-2">
-                  <Upload className="h-4 w-4" />
-                  Upload Your First Statement
-                </Button>
+                {hasActiveFilters ? (
+                  <Button variant="outline" onClick={handleResetFilters} className="mt-6 gap-2">
+                    <RotateCcw className="h-4 w-4" />
+                    Reset Filters
+                  </Button>
+                ) : (
+                  <Button onClick={() => setUploadOpen(true)} className="mt-6 gap-2">
+                    <Upload className="h-4 w-4" />
+                    Upload Your First Statement
+                  </Button>
+                )}
               </Card>
             ) : (
               <div className="space-y-4">
-                {statements.map((stmt) => {
+                {filteredStatements.map((stmt) => {
                   const card = getCardInfo(stmt.card_id);
                   const isPending = stmt.status === "pending_review";
 
@@ -172,11 +274,16 @@ export default function StatementsPage() {
                             </div>
 
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                              <span className="flex items-center gap-1">
-                                <Calendar className="h-3.5 w-3.5" />
+                              <span className="flex items-center gap-1 font-medium text-foreground/90">
+                                <Calendar className="h-3.5 w-3.5 text-primary" />
                                 Statement: {formatDate(stmt.statement_date)}
                               </span>
                               <span>Due: {formatDate(stmt.due_date)}</span>
+                              {stmt.period_start && stmt.period_end && (
+                                <span className="text-muted-foreground">
+                                  Period: {formatDate(stmt.period_start)} – {formatDate(stmt.period_end)}
+                                </span>
+                              )}
                               <span>Parser: {stmt.parser_used.toUpperCase()}</span>
                               <span className="truncate max-w-[200px]">{stmt.file_name}</span>
                             </div>

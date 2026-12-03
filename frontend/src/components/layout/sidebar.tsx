@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,9 @@ import {
   Menu,
   X,
   TrendingUp,
+  LogOut,
 } from "lucide-react";
+import { useLogout } from "@/hooks/use-auth";
 
 interface NavItem {
   label: string;
@@ -48,6 +50,15 @@ const bottomNavItems: NavItem[] = [
 ];
 
 export function Sidebar() {
+  const router = useRouter();
+  const logout = useLogout();
+  const handleLogout = async () => {
+    try {
+      await logout.mutateAsync();
+    } finally {
+      router.replace("/login");
+    }
+  };
   const [expanded, setExpanded] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
@@ -147,6 +158,17 @@ export function Sidebar() {
         </div>
 
         {/* Collapse toggle — desktop only */}
+        <div className="border-t p-2">
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-2"
+            onClick={handleLogout}
+            disabled={logout.isPending}
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Sign out</span>
+          </Button>
+        </div>
         <div className="hidden border-t p-2 md:block">
           <Button
             variant="ghost"

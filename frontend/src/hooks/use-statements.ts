@@ -41,13 +41,16 @@ export function useUploadStatement() {
   return useMutation<
     StatementReviewDetail,
     Error,
-    { file: File; cardId?: string }
+    { file: File; cardId?: string; pdfPassword?: string }
   >({
-    mutationFn: async ({ file, cardId }) => {
+    mutationFn: async ({ file, cardId, pdfPassword }) => {
       const formData = new FormData();
       formData.append("file", file);
       if (cardId) {
         formData.append("card_id", cardId);
+      }
+      if (pdfPassword) {
+        formData.append("pdf_password", pdfPassword);
       }
       return api.post<StatementReviewDetail>("/statements/upload", formData);
     },

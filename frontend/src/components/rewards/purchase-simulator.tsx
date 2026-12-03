@@ -97,7 +97,7 @@ export function PurchaseSimulator() {
                 </label>
                 <Input
                   type="number"
-                  step="100"
+                  step="any"
                   min="1"
                   required
                   placeholder="e.g. 5000"
