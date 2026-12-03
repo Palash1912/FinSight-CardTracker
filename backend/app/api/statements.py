@@ -7,12 +7,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 
-from app.config import Settings
 from app.dependencies import CurrentSettings, CurrentUser, DbSession
 from app.schemas.statement import StatementConfirmRequest, StatementRead, StatementReviewDetail
+from app.services.statement_passwords import candidate_passwords
 from app.services.statement_service import (
     CardMatchError,
     DuplicateStatementError,
+    PasswordProtectedPDFError,
     StatementError,
     StatementNotFoundError,
     StatementService,
@@ -37,9 +38,11 @@ StatementServiceDep = Annotated[StatementService, Depends(get_statement_service)
 )
 async def upload_statement(
     user: CurrentUser,
+    db: DbSession,
     service: StatementServiceDep,
     file: Annotated[UploadFile, File(...)],
     card_id: Annotated[uuid.UUID | None, Form()] = None,
+    pdf_password: Annotated[str | None, Form()] = None,
 ) -> StatementReviewDetail:
     """Upload a credit card statement PDF, extract transactions, and stage for review."""
     if not file.filename or not file.filename.lower().endswith(".pdf"):
@@ -56,16 +59,42 @@ async def upload_statement(
         )
 
     try:
-        review_data = await service.upload_and_process(
-            user_id=user.id,
-            file_bytes=content,
-            file_name=file.filename,
-            card_id=card_id,
-        )
+        try:
+            review_data = await service.upload_and_process(
+                user_id=user.id,
+                file_bytes=content,
+                file_name=file.filename,
+                card_id=card_id,
+                pdf_password=pdf_password,
+            )
+        except PasswordProtectedPDFError as first_exc:
+            # No password typed in the UI: try the passwords the user saved in the app.
+            if pdf_password or first_exc.is_wrong_password:
+                raise
+            review_data = None
+            for candidate in await candidate_passwords(db, user.id, filename=file.filename):
+                try:
+                    review_data = await service.upload_and_process(
+                        user_id=user.id,
+                        file_bytes=content,
+                        file_name=file.filename,
+                        card_id=card_id,
+                        pdf_password=candidate,
+                    )
+                    break
+                except PasswordProtectedPDFError:
+                    continue
+            if review_data is None:
+                raise first_exc
         return review_data
     except DuplicateStatementError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+    except PasswordProtectedPDFError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         ) from exc
     except CardMatchError as exc:

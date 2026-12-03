@@ -33,7 +33,16 @@ async def list_cards(
 ) -> list[CardRead]:
     cards = await service.list(user.id, include_archived=include_archived)
     today = date.today()
-    return [CardRead.from_card(card, today) for card in cards]
+    latest_stmts = await service.get_latest_statements_for_cards(user.id)
+    return [
+        CardRead.from_card(
+            card,
+            today,
+            latest_statement_date=latest_stmts.get(card.id, {}).get("statement_date"),
+            latest_due_date=latest_stmts.get(card.id, {}).get("due_date"),
+        )
+        for card in cards
+    ]
 
 
 @router.post("", response_model=CardRead, status_code=status.HTTP_201_CREATED)
@@ -48,7 +57,13 @@ async def get_card(user: CurrentUser, service: CardServiceDep, card_id: uuid.UUI
         card = await service.get(user.id, card_id)
     except CardNotFoundError as exc:
         raise NOT_FOUND from exc
-    return CardRead.from_card(card, date.today())
+    latest_stmts = await service.get_latest_statements_for_cards(user.id)
+    return CardRead.from_card(
+        card,
+        date.today(),
+        latest_statement_date=latest_stmts.get(card.id, {}).get("statement_date"),
+        latest_due_date=latest_stmts.get(card.id, {}).get("due_date"),
+    )
 
 
 @router.patch("/{card_id}", response_model=CardRead)

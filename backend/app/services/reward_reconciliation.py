@@ -235,6 +235,9 @@ class RewardReconciliationService:
                 channel="any",
                 purchase_date=txn.transaction_date,
                 consumed_caps_map=consumed_map,
+                printed_points=RewardEngine.printed_points_from_text(
+                    (txn.original_values or {}).get("raw_text"), card.issuer
+                ),
             )
 
             # Determine period partition key
@@ -272,13 +275,14 @@ class RewardReconciliationService:
             if is_discrepancy:
                 discrepancy_count += 1
 
-            # Persist to RewardLedger
-            if eval_res.rule:
+            # Persist to RewardLedger. Points cards are saved even with no matching rule,
+            # because their points come from the printed statement row.
+            if eval_res.rule or (program is not None and program.reward_type == "reward_points"):
                 ledger_entry = RewardLedger(
                     user_id=user_id,
                     card_id=txn.card_id,
                     transaction_id=txn.id,
-                    rule_id=eval_res.rule.id,
+                    rule_id=eval_res.rule.id if eval_res.rule else None,
                     cap_id=primary_cap.id if primary_cap else None,
                     status=status,
                     reward_type=program.reward_type,

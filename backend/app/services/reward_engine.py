@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
@@ -55,8 +55,63 @@ class RewardEngine:
                 return True
         return False
 
+    @staticmethod
+    def printed_points_from_text(raw_text: str | None, issuer: str) -> Decimal | None:
+        """Points the statement printed for this row, read from the row text.
+
+        None: no statement text (e.g. a manually added transaction).
+        0: statement text present but the row printed no points.
+        """
+        if raw_text is None:
+            return None
+        key = issuer.lower()
+        if "hdfc" in key:  # "PYU*Flipkart + 20  C 1,142.00"
+            pattern = r"\+\s*(\d+)\s+C?\s*[\d,]+\.\d{2}"
+        elif "icici" in key:  # "... IN 0 40.00" or "... 63 61.51 AED 1,665.01"
+            pattern = r"(\d+)\s+(?:[\d,]+\.\d{2}\s+[A-Za-z]{3}\s+)?[\d,]+\.\d{2}\s*(?:CR|DR)?\s*$"
+        elif "scapia" in key:  # "... ₹1,408.00 141"
+            pattern = r"₹[\d,]+\.\d{2}\s+(\d+)\s*$"
+        else:
+            return None
+        m = re.search(pattern, raw_text.strip(), re.IGNORECASE)
+        return Decimal(m.group(1)) if m else Decimal("0")
+
     @classmethod
     def evaluate_card(
+        cls,
+        card: CreditCard,
+        program: RewardProgram,
+        rules: list[RewardRule],
+        amount: Decimal,
+        merchant: str,
+        category: str,
+        channel: str,
+        purchase_date: date,
+        consumed_caps_map: dict[uuid.UUID, Decimal],
+        printed_points: Decimal | None = None,
+    ) -> RuleEvaluationResult:
+        """Points come from the statement when it printed them; rules are used otherwise."""
+        result = cls._evaluate_rules(
+            card, program, rules, amount, merchant, category, channel, purchase_date, consumed_caps_map
+        )
+        source = (program.metadata_json or {}).get("points_source")
+        if program.reward_type != "reward_points" or source != "statement_printed" or printed_points is None:
+            return result
+        # The statement is the source of truth: use the points it printed for this row.
+        return replace(
+            result,
+            eligible=printed_points > 0,
+            gross_reward=printed_points,
+            net_reward=printed_points,
+            inr_value=printed_points * program.point_value_inr,
+            remaining_cap_before=None,
+            remaining_cap_after=None,
+            cap_period=None,
+            explanation=f"Points as printed on the statement ({printed_points:.0f}).",
+        )
+
+    @classmethod
+    def _evaluate_rules(
         cls,
         card: CreditCard,
         program: RewardProgram,
@@ -102,7 +157,7 @@ class RewardEngine:
                 continue
 
             # Check min transaction amount
-            if amount < r.min_transaction_amount:
+            if r.min_transaction_amount is not None and amount < r.min_transaction_amount:
                 continue
 
             # Check channel
@@ -161,6 +216,10 @@ class RewardEngine:
         # Theoretical gross reward
         if program.reward_type == "reward_points":
             points = eligible_spend * best_rule.reward_rate
+            # Some issuers print whole points per transaction (ICICI: floor(spend / 50) at
+            # 2 pts per ₹100). Mirror that when the statement is not available.
+            if (program.metadata_json or {}).get("points_rounding") == "floor":
+                points = Decimal(int(points))
             gross_reward = points
             gross_inr = points * program.point_value_inr
         else:  # cashback

@@ -14,7 +14,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.card import CreditCard
-from app.services.billing import next_statement_date, payment_due_date
+from app.services.billing import next_statement_date, payment_due_date, previous_statement_date
 
 Network = Literal["visa", "mastercard", "amex", "rupay", "diners_club"]
 CardStatus = Literal["active", "archived"]
@@ -77,14 +77,32 @@ class CardRead(BaseModel):
     available_credit: Money
     annual_fee: Money
     status: str
+    current_statement_date: date | None = None
+    current_due_date: date | None = None
+    bill_card_id: uuid.UUID | None = None
     next_statement_date: date
     next_due_date: date
     created_at: datetime
     updated_at: datetime | None
 
     @classmethod
-    def from_card(cls, card: CreditCard, as_of: date) -> Self:
-        statement = next_statement_date(card.billing_cycle_day, as_of)
+    def from_card(
+        cls,
+        card: CreditCard,
+        as_of: date,
+        latest_statement_date: date | None = None,
+        latest_due_date: date | None = None,
+    ) -> Self:
+        stmt_next = next_statement_date(card.billing_cycle_day, as_of)
+        due_next = payment_due_date(stmt_next, card.payment_due_days)
+
+        if latest_statement_date and latest_due_date:
+            curr_stmt = latest_statement_date
+            curr_due = latest_due_date
+        else:
+            curr_stmt = previous_statement_date(card.billing_cycle_day, stmt_next)
+            curr_due = payment_due_date(curr_stmt, card.payment_due_days)
+
         return cls(
             id=card.id,
             issuer=card.issuer,
@@ -96,10 +114,13 @@ class CardRead(BaseModel):
             credit_limit=card.credit_limit,
             current_balance=card.current_balance,
             available_credit=card.credit_limit - card.current_balance,
-            annual_fee=card.annual_fee,
+            annual_fee=card.annual_fee if card.annual_fee is not None else Decimal("0"),
             status=card.status,
-            next_statement_date=statement,
-            next_due_date=payment_due_date(statement, card.payment_due_days),
-            created_at=card.created_at,
+            bill_card_id=card.bill_card_id,
+            current_statement_date=curr_stmt,
+            current_due_date=curr_due,
+            next_statement_date=stmt_next,
+            next_due_date=due_next,
+            created_at=card.created_at if card.created_at is not None else datetime.now(),
             updated_at=card.updated_at,
         )

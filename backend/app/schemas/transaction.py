@@ -28,6 +28,7 @@ class TransactionRead(BaseModel):
     original_description: str
     cleaned_description: str
     merchant_name: str | None
+    merchant_key: str | None = None
     category: str
     amount: Money
     currency: str
@@ -36,6 +37,7 @@ class TransactionRead(BaseModel):
     source: str
     status: TxnStatus
     source_page: int | None
+    card_last_four: str | None = None
     source_row: int | None
     original_values: dict[str, Any] | None
     created_at: datetime
@@ -58,9 +60,12 @@ class TransactionFilterParams(BaseModel):
     statement_id: uuid.UUID | None = None
     category: str | None = None
     merchant: str | None = None
+    merchant_key: str | None = None
     txn_type: TxnType | None = None
     start_date: date | None = None
     end_date: date | None = None
+    # "statement" filters by the billing cycle (statement date); "transaction" by the charge date.
+    date_basis: Literal["statement", "transaction"] = "transaction"
     search: str | None = None
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=50, ge=1, le=200)

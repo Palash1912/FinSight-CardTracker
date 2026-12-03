@@ -21,6 +21,8 @@ class RawTransaction:
     source_page: int | None = None
     source_row: int | None = None
     raw_text: str = ""
+    # Last four digits of the card this row was charged to, when the statement shows it per row.
+    card_last_four: str | None = None
 
 
 @dataclass
@@ -40,6 +42,8 @@ class ParsedStatementData:
     total_credits: Decimal | None = None
     total_debits: Decimal | None = None
     card_last_four: str | None = None
+    credit_limit: Decimal | None = None
+    available_credit: Decimal | None = None
     raw_metadata: dict[str, Any] = field(default_factory=dict)
 
 

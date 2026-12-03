@@ -61,3 +61,46 @@ def test_update_rejects_explicit_null_for_required_field() -> None:
 def test_update_rejects_unknown_fields() -> None:
     with pytest.raises(ValidationError):
         CardUpdate.model_validate({"card_number": "4111111111111111"})
+
+
+def test_card_read_dates_computation() -> None:
+    import uuid
+    from datetime import date, datetime
+
+    from app.models.card import CreditCard
+    from app.schemas.card import CardRead
+
+    card = CreditCard(
+        id=uuid.uuid4(),
+        user_id=uuid.uuid4(),
+        issuer="ICICI Bank",
+        card_name="Rubyx Card",
+        network="visa",
+        last_four_digits="9003",
+        billing_cycle_day=15,
+        payment_due_days=18,
+        credit_limit=Decimal("560000.00"),
+        current_balance=Decimal("2183.01"),
+        annual_fee=Decimal("0"),
+        status="active",
+        created_at=datetime.now(),
+    )
+    as_of = date(2026, 11, 18)
+    # Without explicit latest statement dates (mathematical fallback)
+    read_default = CardRead.from_card(card, as_of)
+    assert read_default.current_statement_date == date(2026, 11, 15)
+    assert read_default.current_due_date == date(2026, 12, 3)
+    assert read_default.next_statement_date == date(2026, 12, 15)
+    assert read_default.next_due_date == date(2027, 1, 2)
+
+    # With explicit latest statement dates
+    read_explicit = CardRead.from_card(
+        card,
+        as_of,
+        latest_statement_date=date(2026, 11, 15),
+        latest_due_date=date(2026, 12, 3),
+    )
+    assert read_explicit.current_statement_date == date(2026, 11, 15)
+    assert read_explicit.current_due_date == date(2026, 12, 3)
+    assert read_explicit.credit_limit == Decimal("560000.00")
+    assert read_explicit.available_credit == Decimal("557816.99")

@@ -19,6 +19,7 @@ PaymentMethod = Literal[
     "auto_debit",
     "cheque",
     "cash",
+    "card_credit",
     "other",
 ]
 BillStatus = Literal["PAID", "PARTIALLY_PAID", "UNPAID", "NO_BILL"]

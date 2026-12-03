@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Any
+from datetime import date
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
@@ -34,7 +35,11 @@ async def list_transactions(
     statement_id: Annotated[uuid.UUID | None, Query()] = None,
     category: Annotated[str | None, Query()] = None,
     merchant: Annotated[str | None, Query()] = None,
+    merchant_key: Annotated[str | None, Query()] = None,
     txn_type: Annotated[TxnType | None, Query()] = None,
+    start_date: Annotated[date | None, Query()] = None,
+    end_date: Annotated[date | None, Query()] = None,
+    date_basis: Annotated[Literal["statement", "transaction"], Query()] = "transaction",
     search: Annotated[str | None, Query()] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -45,7 +50,11 @@ async def list_transactions(
         statement_id=statement_id,
         category=category,
         merchant=merchant,
+        merchant_key=merchant_key,
         txn_type=txn_type,
+        start_date=start_date,
+        end_date=end_date,
+        date_basis=date_basis,
         search=search,
         page=page,
         page_size=page_size,
@@ -57,6 +66,16 @@ async def list_transactions(
         "page": page,
         "page_size": page_size,
     }
+
+
+@router.post("/recategorize", response_model=dict[str, Any])
+async def recategorize_transactions(
+    user: CurrentUser,
+    service: TransactionServiceDep,
+    dry_run: Annotated[bool, Query()] = True,
+) -> dict[str, Any]:
+    """Re-run merchant normalization over existing transactions (skips manual edits)."""
+    return await service.recategorize(user.id, dry_run=dry_run)
 
 
 @router.get("/{transaction_id}", response_model=TransactionRead)

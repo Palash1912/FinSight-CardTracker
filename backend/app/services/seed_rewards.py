@@ -18,12 +18,16 @@ async def seed_user_reward_programs(
     db: AsyncSession,
     user_id: uuid.UUID,
     override_existing: bool = False,
+    only_card_id: uuid.UUID | None = None,
 ) -> int:
     """Populates realistic synthetic rules for all active cards belonging to user.
 
+    Pass ``only_card_id`` to seed a single card and leave the other programs untouched.
     Returns the count of seeded programs.
     """
     card_stmt = select(CreditCard).where(CreditCard.user_id == user_id, CreditCard.status == "active")
+    if only_card_id is not None:
+        card_stmt = card_stmt.where(CreditCard.id == only_card_id)
     card_res = await db.execute(card_stmt)
     cards = list(card_res.scalars().all())
 
@@ -249,6 +253,42 @@ async def seed_user_reward_programs(
             db.add_all([r1, r2, r3])
             seeded_count += 1
 
+        elif "scapia" in issuer or "scapia" in c_name:
+            # Scapia (Federal Bank) pays ScapiaCoins: 10% on Visa, 5% on RuPay, on spends above ₹500.
+            # Rate follows the card network; 5 coins = ₹1 (user-provided value).
+            is_rupay = (card.network or "").lower() == "rupay"
+            rate = Decimal("0.0500") if is_rupay else Decimal("0.1000")
+            net_label = "RuPay" if is_rupay else "Visa"
+            prog = RewardProgram(
+                user_id=user_id,
+                card_id=card.id,
+                program_name="Scapia Coins Rewards",
+                reward_type="reward_points",
+                reward_currency="ScapiaCoins",
+                point_value_inr=Decimal("0.20"),
+                metadata_json={"points_source": "statement_printed"},
+            )
+            db.add(prog)
+            await db.flush()
+
+            r1 = RewardRule(
+                user_id=user_id,
+                program_id=prog.id,
+                rule_name=f"{int(rate*100)}% ScapiaCoins on {net_label} spends above ₹500",
+                rule_type="base",
+                reward_rate=rate,
+                reward_rate_type="percentage",
+                min_transaction_amount=Decimal("500.00"),
+                exclusions=["Cash Withdrawal", "Fees & Charges"],
+                effective_from=today,
+                confidence_notes=(
+                    "From Scapia statement: 10% on Visa, 5% on RuPay on spends above \u20b9500 "
+                    "(applied per transaction). 1 coin = \u20b90.20 (user-provided)."
+                ),
+            )
+            db.add(r1)
+            seeded_count += 1
+
         else:
             # Generic 2 reward points per ₹100 (0.5% effective)
             prog = RewardProgram(
@@ -258,6 +298,9 @@ async def seed_user_reward_programs(
                 reward_type="reward_points",
                 reward_currency="Points",
                 point_value_inr=Decimal("0.2500"),
+                # ICICI prints whole points per transaction on its statements.
+                # Points are taken from the printed statement, row by row.
+                metadata_json={"points_source": "statement_printed"},
             )
             db.add(prog)
             await db.flush()

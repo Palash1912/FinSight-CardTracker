@@ -4,31 +4,34 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends
-from sqlalchemy import select
+from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.models.user import User
+from app.services.auth_service import user_for_token
 
 # Annotated type aliases for Depends injection
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 CurrentSettings = Annotated[Settings, Depends(get_settings)]
 
 
-async def get_current_user(db: DbSession, settings: CurrentSettings) -> User:
-    """Return the owner of all data in single-local-user mode.
-
-    Creates the account on first use. Replace with real authentication later
-    without changing the rest of the codebase.
-    """
-    result = await db.execute(select(User).where(User.email == settings.local_user_email))
-    user = result.scalar_one_or_none()
+async def get_current_user(
+    db: DbSession,
+    authorization: Annotated[str | None, Header()] = None,
+) -> User:
+    """Return the signed-in user from the `Authorization: Bearer <token>` header, or 401."""
+    scheme, _, token = (authorization or "").partition(" ")
+    user = None
+    if scheme.lower() == "bearer" and token.strip():
+        user = await user_for_token(db, token.strip())
     if user is None:
-        user = User(email=settings.local_user_email, display_name="Local owner", is_active=True)
-        db.add(user)
-        await db.flush()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sign in to continue.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return user
 
 

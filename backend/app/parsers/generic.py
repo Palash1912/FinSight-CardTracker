@@ -58,7 +58,8 @@ class GenericStatementParser(BaseStatementParser):
 
         # Total amount due detection
         due_amt_m = re.search(
-            r"(?:Total Amount Due|Total Dues|Closing Balance|New Balance)\s*[:\s]+(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)",
+            r"(?:Total Amount Due|Total Dues|Closing Balance|New Balance)"
+            r"\s*[:\s]+(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)",
             text,
             re.IGNORECASE,
         )
@@ -66,7 +67,15 @@ class GenericStatementParser(BaseStatementParser):
             data.total_amount_due = self._parse_amount(due_amt_m.group(1))
 
         # Card number detection
-        card_m = re.search(r"[xX*]{4,12}\s*(\d{4})", text)
+        card_m = (
+            re.search(
+                r"(?:Card\b|Account\b)[^\n]*?(?:[xX*]+|\d{4})[^\n]*?(\d{4})",
+                text,
+                re.IGNORECASE,
+            )
+            or re.search(r"(?:[xX*]{4}[\s-]?)+(\d{4})\b", text)
+            or re.search(r"\b(?:\d{4}[-\s]?)?[xX*]{4,16}[-\s]?(\d{4})\b", text)
+        )
         if card_m:
             data.card_last_four = card_m.group(1)
 

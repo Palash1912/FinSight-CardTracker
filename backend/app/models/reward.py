@@ -174,8 +174,9 @@ class RewardLedger(Base, TimestampMixin):
     transaction_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("transactions.id", ondelete="CASCADE"), index=True, nullable=True
     )
-    rule_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("reward_rules.id", ondelete="CASCADE"), index=True
+    # Null for points printed on the statement with no matching rule (points cards).
+    rule_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("reward_rules.id", ondelete="CASCADE"), index=True, nullable=True
     )
     cap_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("reward_caps.id", ondelete="SET NULL"), index=True, nullable=True
@@ -194,10 +195,33 @@ class RewardLedger(Base, TimestampMixin):
     period_key: Mapped[str] = mapped_column(String(50), index=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    rule: Mapped[RewardRule] = relationship("RewardRule")
+    rule: Mapped[RewardRule | None] = relationship("RewardRule")
     cap: Mapped[RewardCap | None] = relationship("RewardCap")
     transaction: Mapped[Any | None] = relationship("Transaction", lazy="joined")
     card: Mapped[Any] = relationship("CreditCard", lazy="joined")
 
     def __repr__(self) -> str:
         return f"<RewardLedger {self.id} reward={self.reward_amount} ({self.status})>"
+
+
+class StatementRewardBalance(Base, TimestampMixin):
+    """Points balance printed in a statement's reward box (opening, earned, disbursed, adjusted)."""
+
+    __tablename__ = "statement_reward_balances"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    card_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("credit_cards.id", ondelete="CASCADE"), index=True
+    )
+    statement_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("statements.id", ondelete="CASCADE"), unique=True
+    )
+    # Null when the issuer's statement prints only the points earned (e.g. Scapia).
+    opening_points: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    earned_points: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    disbursed_points: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    adjusted_points: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    closing_points: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)

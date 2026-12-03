@@ -44,6 +44,12 @@ class CreditCard(Base, TimestampMixin):
     annual_fee: Mapped[Decimal] = mapped_column(
         Numeric(18, 4), default=Decimal("0"), server_default="0"
     )
+    # Card whose statement bills this card too (one statement for several cards, e.g. ICICI
+    # supplementary cards and Scapia's second card). Null when the card is billed on its own.
+    bill_card_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("credit_cards.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
     status: Mapped[str] = mapped_column(
         String(20), default="active", server_default="active", index=True
     )

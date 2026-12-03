@@ -6,14 +6,18 @@ import json
 from functools import lru_cache
 from typing import Annotated, Any
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Central configuration — values are read from environment variables and .env file."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     # Database
     database_url: str = "postgresql+asyncpg://finsight:finsight_dev@localhost:5432/finsight"
@@ -51,12 +55,23 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o"
 
     # Google OAuth (Phase 7: Gmail statement ingestion)
-    google_client_id: str = ""
-    google_client_secret: str = ""
-    google_redirect_uri: str = "http://localhost:3000/settings/gmail/callback"
+    google_client_id: str = Field(
+        default="",
+        validation_alias=AliasChoices("GOOGLE_CLIENT_ID", "GMAIL_CLIENT_ID", "google_client_id"),
+    )
+    google_client_secret: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "GOOGLE_CLIENT_SECRET", "GMAIL_CLIENT_SECRET", "google_client_secret"
+        ),
+    )
+    google_redirect_uri: str = Field(
+        default="http://localhost:3000/settings/gmail/callback",
+        validation_alias=AliasChoices(
+            "GOOGLE_REDIRECT_URI", "GMAIL_REDIRECT_URI", "google_redirect_uri"
+        ),
+    )
     token_encryption_key: str = ""
-
-
 
 @lru_cache
 def get_settings() -> Settings:

@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
+
+from sqlalchemy import select
 
 from app.models.card import CreditCard
+from app.models.statement import Statement
 from app.repositories.card_repository import CardRepository
 from app.schemas.card import CardCreate, CardUpdate
 
@@ -24,7 +28,31 @@ class CardService:
         return card
 
     async def list(self, user_id: uuid.UUID, *, include_archived: bool = False) -> list[CreditCard]:
-        return await self._repository.list_for_user(user_id, include_archived=include_archived)
+        cards = await self._repository.list_for_user(user_id, include_archived=include_archived)
+        return cards
+
+    async def get_latest_statements_for_cards(
+        self, user_id: uuid.UUID
+    ) -> dict[uuid.UUID, dict[str, date]]:
+        """Fetch the latest statement dates for each card."""
+        stmt_query = (
+            select(Statement)
+            .where(
+                Statement.user_id == user_id,
+                Statement.status.in_(["imported", "pending_review"]),
+            )
+            .order_by(Statement.statement_date.desc())
+        )
+        res = await self._repository._session.execute(stmt_query)
+        statements = res.scalars().all()
+        result: dict[uuid.UUID, dict[str, date]] = {}
+        for s in statements:
+            if s.card_id not in result:
+                result[s.card_id] = {
+                    "statement_date": s.statement_date,
+                    "due_date": s.due_date,
+                }
+        return result
 
     async def get(self, user_id: uuid.UUID, card_id: uuid.UUID) -> CreditCard:
         card = await self._repository.get_for_user(user_id, card_id)

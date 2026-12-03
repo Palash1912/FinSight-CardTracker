@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final
 
-from sqlalchemy import Date, ForeignKey, Integer, JSON, Numeric, String
+from sqlalchemy import JSON, Date, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, uuid_pk
@@ -41,6 +41,8 @@ class Transaction(Base, TimestampMixin):
     original_description: Mapped[str] = mapped_column(String(500))
     cleaned_description: Mapped[str] = mapped_column(String(500))
     merchant_name: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    # Grouping key shared by every spelling of the same merchant (see parsers/merchants.py)
+    merchant_key: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
     category: Mapped[str] = mapped_column(
         String(100), default="Uncategorized", server_default="Uncategorized", index=True
     )
@@ -58,6 +60,9 @@ class Transaction(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(
         String(20), default="posted", server_default="posted", index=True
     )
+
+    # Last four digits of the card the row was charged to (statements that list several cards)
+    card_last_four: Mapped[str | None] = mapped_column(String(4), nullable=True)
 
     # Audit & auditability references
     source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
