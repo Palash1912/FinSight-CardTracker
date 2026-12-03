@@ -1,62 +1,179 @@
-# FinSight AI 💳 ⚡
+# 💳 FinSight AI
 
-**Personal Credit Card Intelligence, Deterministic Rewards Optimizer & Statement Pipeline.**
+### Personal credit card intelligence, deterministic rewards, and a statement pipeline
 
-FinSight AI is a self-hostable, privacy-first personal finance platform designed to manage credit cards, automate PDF & Gmail statement ingestion, track payments, audit reward earnings, monitor spend caps, and recommend the best credit card for every purchase with zero LLM arithmetic.
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](#-tech-stack)
+[![FastAPI](https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white)](#-tech-stack)
+[![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)](#-tech-stack)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](#-tech-stack)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](#-quick-start)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](#-license)
 
-> **Disclaimer:** Reward calculations depend on configured and verified issuer terms. Calculations are executed exclusively by deterministic SQL and Python calculation engines.
+> **Self-hostable and privacy-first.** Your statements and transactions stay on your machine.
+> Every reward figure comes from deterministic Python and SQL. No LLM does the arithmetic.
 
 ---
 
-## 🌟 Key Features
+## 🧭 Contents
 
-- 💳 **Credit Card Portfolio**: Track limits, balances, dynamic utilization bars, statement generation dates, and countdown to due dates.
-- 📄 **Statement Ingestion Pipeline**: Ingest PDF statements from ICICI, HDFC, HSBC, Axis, and generic issuers with SHA-256 deduplication and staged review screens.
-- 💰 **Transaction Engine**: Automatic merchant normalization, category heuristics, and inline editing.
-- 📅 **Payments & Bill Tracking**: Multi-payment statement settlements, overdue warning banners, and historical audit logs.
-- 🎁 **Rewards Intelligence & Pre-Purchase Advisor**:
-  - Deterministic evaluation of base rates, merchant accelerators (e.g. 5% on Amazon), and category accelerators (e.g. 10% on Dining).
-  - Multi-card recommendation simulator ranking cards by net INR benefit with cap remaining disclosures.
-  - Active cap trackers across calendar months, quarters, and statement cycles.
-- 🔍 **Post-Purchase Reward Reconciliation**: Audits statement transactions for reward leaks, unrewarded spend (fuel/rent exclusions), and forfeited benefits due to exhausted caps.
-- 📧 **Gmail Statement Ingestion**: Automated discovery of credit card statement emails using read-only OAuth (`gmail.readonly`) with Fernet AES token encryption.
-- 🤖 **AI Financial Assistant**: Conversational financial advisor backed by strict read-only deterministic tools. Never performs mental math.
-- 📚 **Document Knowledge & Policy RAG**: Search official bank cardmember agreements with grounded page-level citations (`[HDFC Millennia Circular, Page 2]`).
-- 🛡️ **Data Sovereignty & Privacy**: GDPR-compliant 1-click JSON export, CSV transaction export, database backup/restore scripts, and complete data purge.
+- [✨ Features](#-features)
+- [🖼️ How it works](#️-how-it-works)
+- [🏗️ Architecture](#️-architecture)
+- [🚀 Quick start](#-quick-start)
+- [⚙️ Configuration](#️-configuration)
+- [🌐 Service map](#-service-map)
+- [📄 Statement support](#-statement-support)
+- [🧪 Testing](#-testing)
+- [💾 Backup and restore](#-backup-and-restore)
+- [🔒 Security principles](#-security-principles)
+- [🧰 Tech stack](#-tech-stack)
+- [🗺️ Roadmap](#️-roadmap)
+- [🤝 Contributing](#-contributing)
+- [📜 License](#-license)
+
+---
+
+## ✨ Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 💳 Card portfolio
+Cards are grouped by issuer (ICICI, Axis, HSBC, Scapia first). Each group shows its shared credit limit. Cards from one issuer share one limit.
+
+### 📄 Statement pipeline
+Upload PDFs or sync them from Gmail, for a recent window or a past date range. Each statement is deduplicated by SHA-256. Each row is routed to the card that actually made it.
+
+### 🎁 Rewards intelligence
+Points match the printed statement. Cashback, caps, and category accelerators are tracked. A pre-purchase advisor ranks your cards for a planned spend.
+
+</td>
+<td width="50%" valign="top">
+
+### 📊 Analytics
+Monthly spend by statement cycle, category trends, merchant explorer, and a card-by-month matrix. An **Overall** tab combines every year with statements: totals per year, a category donut, a top-20 merchant list, and the merchant explorer.
+
+### 🧾 Payments
+Settlements, overdue alerts, and history. Payments are also recorded from bank and CRED confirmation emails, including CRED's masked card numbers (`•••• 0457`).
+
+### 🔍 Reconciliation
+Flags reward leaks, unrewarded spend such as fuel and rent, and benefits lost to exhausted caps.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🤖 AI assistant
+Answers questions with read-only deterministic tools. It never computes totals in its head.
+
+</td>
+<td width="50%" valign="top">
+
+### 📚 Policy RAG
+Searches bank cardmember agreements and cites page numbers, for example `[HDFC Millennia Circular, Page 2]`.
+
+</td>
+</tr>
+</table>
+
+<details>
+<summary><b>📸 Screens</b> (click to expand)</summary>
+
+Add screenshots to `docs/screenshots/` and link them here, for example:
+
+```markdown
+![Rewards: Monthly Earnings](docs/screenshots/rewards-monthly-earnings.png)
+```
+
+</details>
+
+---
+
+## 🖼️ How it works
+
+```mermaid
+flowchart LR
+    A[📄 PDF statement] --> B{Detect issuer}
+    G[📧 Gmail alert] --> B
+    B --> C[🔓 Unlock with password]
+    C --> D[🧩 Parse rows and card]
+    D --> E[(🗄️ PostgreSQL)]
+    E --> F[🎁 Reward engine]
+    F --> H[📊 Dashboard and reports]
+    E --> H
+```
+
+<details>
+<summary><b>What happens on import</b></summary>
+
+1. **Detect.** The issuer and sender are matched to a parser.
+2. **Unlock.** The PDF is decrypted with the passwords you saved in the app. If none opens it, the app asks you for that bank's password. It is stored encrypted in the database, not in `.env`.
+3. **Parse.** Each transaction row is read. ICICI rows are assigned to the card shown on them.
+4. **Deduplicate.** Each row gets a fingerprint from card, date, amount, type, and cleaned description. Repeats are skipped.
+5. **Reward.** Points are taken from the statement as printed. Cashback uses its rules.
+6. **Reconcile.** The app compares its totals to the statement's figures and shows any gap.
+
+</details>
 
 ---
 
 ## 🏗️ Architecture
 
+```mermaid
+flowchart TB
+    subgraph UI["Frontend · Next.js 15 · React 19"]
+        P1[Dashboard]
+        P2[Cards]
+        P3[Statements]
+        P4[Transactions]
+        P5[Rewards]
+        P6[Analytics]
+        P7[Payments]
+        P8[AI Assistant]
+    end
+
+    subgraph API["Backend · FastAPI · async SQLAlchemy"]
+        R[REST API · /api/v1]
+        RE[Reward engine]
+        PA[Statement parsers]
+        AN[Analytics service]
+        AI[Assistant tools]
+        RAG[Policy RAG]
+    end
+
+    DB[(PostgreSQL 16)]
+
+    UI -->|REST| R
+    R --> RE
+    R --> PA
+    R --> AN
+    R --> AI
+    R --> RAG
+    RE --> DB
+    PA --> DB
+    AN --> DB
+    AI --> DB
+    RAG --> DB
 ```
-┌────────────────────────────────────────────────────────┐
-│                   Next.js 15 (React 19)                │
-│       Tailwind CSS • shadcn/ui • Recharts • TanStack   │
-└───────────────────────────▲────────────────────────────┘
-                            │ REST APIs
-┌───────────────────────────▼────────────────────────────┐
-│                    FastAPI Backend                     │
-│  ┌───────────────────────┐  ┌───────────────────────┐  │
-│  │   Reward Engine       │  │   Statement Parser    │  │
-│  │ (Deterministic Money) │  │  (PDF / SHA-256 Dedup)│  │
-│  └───────────────────────┘  └───────────────────────┘  │
-│  ┌───────────────────────┐  ┌───────────────────────┐  │
-│  │  AI Assistant Tools   │  │   Policy RAG & Chunks │  │
-│  │ (Zero LLM Arithmetic) │  │  (Page Citations)     │  │
-│  └───────────────────────┘  └───────────────────────┘  │
-└───────────────────────────▲────────────────────────────┘
-                            │ SQLAlchemy 2 (Async)
-┌───────────────────────────▼────────────────────────────┐
-│                  PostgreSQL 16 Engine                  │
-│       20+ Normalized Entities • Numeric(18, 4) Money    │
-└────────────────────────────────────────────────────────┘
-```
+
+| Layer | Responsibility | Key location |
+|---|---|---|
+| Parsers | Read statement PDFs into rows | `backend/app/parsers/` |
+| Reward engine | Points and cashback, using printed figures | `backend/app/services/reward_engine.py` |
+| Reconciliation | Compares app totals with statement totals | `backend/app/services/reward_reconciliation.py` |
+| Credit limits | Pools shared limits per issuer | `backend/app/services/credit_limits.py` |
+| Analytics | Dashboard and monthly figures | `backend/app/services/analytics_service.py` |
+| Migrations | Schema history | `backend/alembic/versions/` |
 
 ---
 
-## 🚀 Quick Start (Docker Compose)
+## 🚀 Quick start
 
-### 1. Clone & Configure Environment
+**You need:** Docker with Compose v2.
+
+### 1. Clone and configure
 
 ```bash
 git clone https://github.com/Palash1912/FinSight-CardTracker.git finsight-ai
@@ -64,72 +181,244 @@ cd finsight-ai
 cp .env.example .env
 ```
 
-### 2. Start Services
+Edit `.env` and set at least `POSTGRES_PASSWORD` and `SECRET_KEY`.
+
+### 2. Start the stack
 
 ```bash
 docker compose up --build -d
 ```
 
-This starts:
-- **PostgreSQL 16**: Port `5432`
-- **FastAPI API**: [http://localhost:8000](http://localhost:8000) (Swagger Docs at `/docs`)
-- **Next.js Frontend**: [http://localhost:3000](http://localhost:3000)
-
-### 3. Run Migrations & Seed Default Bank Rules
+### 3. Apply migrations
 
 ```bash
-# Run database migrations to head
 docker compose exec backend alembic upgrade head
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser!
+### 4. Open the app
+
+| What | Where |
+|---|---|
+| 🖥️ Web app | [http://localhost:3000](http://localhost:3000) |
+| 📘 API docs (Swagger) | [http://localhost:8001/docs](http://localhost:8001/docs) |
+| 🗄️ PostgreSQL | `localhost:5433` |
+
+<details>
+<summary><b>🧯 Troubleshooting</b></summary>
+
+- **Frontend shows network errors.** `NEXT_PUBLIC_API_URL` is baked in at build time. Set it in `.env` to `http://localhost:8001`, then run `docker compose up -d --force-recreate frontend`.
+- **Backend has stale environment values.** `docker compose restart` does not reload `.env`. Run `docker compose up -d`.
+- **Port already in use.** Change the left-hand side of the port mapping in `docker-compose.yml`.
+- **Docker socket permission denied.** Check that your user can run `docker ps`.
+
+</details>
 
 ---
 
-## 🧪 Testing & Quality Assurance
+## ⚙️ Configuration
 
-### Run Unit Tests (Backend)
+All settings live in `.env`. The full list with comments is in [`.env.example`](.env.example).
+
+<details>
+<summary><b>🔑 Key variables</b></summary>
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Database credentials | `finsight` / (set it) / `finsight` |
+| `SECRET_KEY` | App secret | (set it) |
+| `CORS_ORIGINS` | Allowed frontend origin | `http://localhost:3000` |
+| `NEXT_PUBLIC_API_URL` | Backend URL used by the browser | `http://localhost:8001` |
+| `STORAGE_PATH` | Where uploaded PDFs are kept | `./storage` |
+| `MAX_UPLOAD_SIZE_MB` | Upload size limit | `50` |
+| `AI_ENABLED` / `OPENAI_API_KEY` | Turns the AI assistant on | `false` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Gmail OAuth (optional) | empty |
+| `TOKEN_ENCRYPTION_KEY` | Encrypts stored Gmail tokens | falls back to `SECRET_KEY` |
+
+</details>
+
+> ⚠️ **Never commit `.env`.** It holds your database password and secret keys. Statement passwords are entered in the app and stored encrypted in the database.
+
+---
+
+## 🌐 Service map
+
+| Service | Image or build | Host port | Container port |
+|---|---|---|---|
+| `postgres` | `postgres:16-alpine` | `5433` | `5432` |
+| `backend` | `./backend` (FastAPI) | `8001` | `8000` |
+| `frontend` | `./frontend` (Next.js) | `3000` | `3000` |
+
+Health check: `GET /api/v1/health` on the backend.
+
+---
+
+## 📄 Statement support
+
+| Issuer | Statement | Points | Notes |
+|---|---|---|---|
+| 🟠 ICICI | ✅ Parsed | ✅ Printed | Rows are routed to each card shown on the statement. 2023–2026 imported. Statement-level points total is not in the PDF text, so it is not checked |
+| 🔵 HDFC | ✅ Parsed | ✅ Printed | Reward box (opening, earned, disbursed, adjusted, closing) is stored |
+| 🟣 Scapia | ✅ Parsed | ✅ Printed | Coins earned are stored per statement. No opening or closing balance is printed |
+| 🟡 HSBC / Axis | ✅ Parsed | Cashback rules | Cashback cards use their rule set |
+| ⚪ SBI Cards | ⏸️ Deferred | n/a | Not supported yet |
+
+<details>
+<summary><b>🧠 Why printed points?</b></summary>
+
+Reward points are copied from the figures printed on each statement row. The app does not recalculate them from the rules. Rules are used for cashback and cap tracking. This keeps the totals in line with what the bank reports.
+
+A points row is saved to the reward ledger even when no rule matches it. Those rows appear in the monthly earnings views as "Printed statement points".
+
+</details>
+
+---
+
+## 📚 Back-filling past statements
+
+Gmail sync can pull statements for a past date range. Pass an explicit window and, optionally, an issuer. Payment alerts are skipped in a date-range sync.
 
 ```bash
-docker compose exec backend pytest tests/unit -v
+curl -X POST http://localhost:8001/api/v1/email/sync \
+  -H "Content-Type: application/json" \
+  -d '{"days_back":365,"start_date":"2024-01-01","end_date":"2024-12-31","issuer":"icici"}'
 ```
 
-The test suite covers:
-- Billing cycle & due date calculations (`test_billing.py`)
-- Statement PDF parsers & normalizers (`test_parsers.py`)
-- Payment settlement & analytics schemas (`test_payments_and_analytics.py`)
-- RewardEngine, accelerator matching, and cap limits (`test_rewards.py`)
-- Gmail query builders and token encryption (`test_email_service.py`)
-- AI Assistant deterministic tool definitions (`test_assistant.py`)
-- Document sliding chunking and relevance scoring (`test_documents.py`)
-- CSV export and security headers (`test_data_export.py`)
+- Statements arrive as `pending_review`. Confirm them with `POST /api/v1/statements/{id}/confirm`. Use `"update_card_balance": false` when importing history, so a past statement does not overwrite a card's current balance.
+- The sync skips PDFs that were already imported, using their SHA-256.
+- Gmail must be connected first (Settings → Gmail).
 
 ---
 
-## 💾 Database Backup & Restore
-
-FinSight AI provides one-command CLI scripts for data protection:
+## 🧪 Testing
 
 ```bash
-# Create a compressed database backup in ./backups/
+docker compose exec backend python -m pytest tests -q
+```
+
+<details>
+<summary><b>📋 What the suite covers</b></summary>
+
+| Area | Test file |
+|---|---|
+| Billing cycles and due dates | `tests/unit/test_billing.py` |
+| Statement parsers | `tests/unit/test_parsers.py` |
+| ICICI card-row routing | `tests/unit/test_icici_card_rows.py` |
+| Sign handling on statement rows | `tests/unit/test_statement_sign_fixes.py` |
+| CRED and bullet-masked payment alerts | `tests/unit/test_cred_alerts.py` |
+| Statement passwords | `tests/unit/test_statement_passwords.py`, `tests/integration/test_statement_passwords_api.py` |
+| Shared credit limits | `tests/unit/test_credit_limits.py` |
+| Rewards and caps | `tests/unit/test_rewards.py` |
+| Payments and analytics | `tests/unit/test_payments_and_analytics.py` |
+| Gmail alerts and queries | `tests/unit/test_email_alerts*.py`, `test_email_service.py` |
+| AI assistant tools | `tests/unit/test_assistant.py` |
+| Document chunking and RAG | `tests/unit/test_documents.py` |
+| Export and security headers | `tests/unit/test_data_export.py` |
+| API: analytics, cards, statements | `tests/integration/` |
+
+</details>
+
+---
+
+## 💾 Backup and restore
+
+```bash
+# Create a compressed backup in ./backups/
 bash scripts/backup.sh
 
-# Restore from a backup archive
+# Restore from a backup
 bash scripts/restore.sh backups/finsight_backup_YYYYMMDD_HHMMSS.sql.gz
 ```
 
 ---
 
-## 🔒 Security Principles
+## 🔒 Security principles
 
-1. **Numeric(18, 4) Precision**: Financial values use Decimal numbers — floating-point arithmetic is prohibited.
-2. **Zero PAN Storage**: Credit cards store only issuer, network, and last 4 digits (`**** 1234`). Full card numbers, PINs, and CVVs are never requested or stored.
-3. **Encrypted Tokens**: Gmail OAuth tokens are encrypted at rest using Fernet symmetric encryption with PBKDF2 key derivation.
-4. **Defensive Headers**: Built-in middleware enforces `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and strict referrer policies.
-5. **Data Sovereignty**: 1-click JSON and CSV export under Settings, with complete data purge functionality.
+| # | Principle | How it's done |
+|---|---|---|
+| 1 | 🔢 **Exact money** | Amounts use `Decimal` and `Numeric`. Floats are not used for money. |
+| 2 | 🚫 **No full card numbers** | Only issuer, network, and last four digits are stored. No PANs, PINs, or CVVs. |
+| 3 | 🔐 **Encrypted tokens** | Gmail OAuth tokens are encrypted at rest with Fernet. |
+| 4 | 🧱 **Defensive headers** | `nosniff`, `X-Frame-Options: DENY`, and a strict referrer policy. |
+| 5 | 🗑️ **Your data, your control** | JSON and CSV export, plus a full data purge in Settings. |
+| 6 | 🧮 **No LLM arithmetic** | The AI assistant only calls read-only tools. |
+
+---
+
+## 🧰 Tech stack
+
+<table>
+<tr>
+<td valign="top">
+
+**Backend**
+- Python 3.12
+- FastAPI
+- SQLAlchemy 2 (async)
+- Alembic
+- pypdf, pypdfium2
+- pydantic-settings
+
+</td>
+<td valign="top">
+
+**Frontend**
+- Next.js 15 (App Router)
+- React 19
+- TanStack Query
+- Tailwind CSS
+- Recharts
+- shadcn/ui-style components
+
+</td>
+<td valign="top">
+
+**Infrastructure**
+- PostgreSQL 16
+- Docker Compose
+- Local file storage for PDFs
+
+</td>
+</tr>
+</table>
+
+---
+
+## 🗺️ Roadmap
+
+- [x] Statement PDF import with password unlock
+- [x] Printed-points rewards for ICICI, HDFC, and Scapia, saved to the ledger
+- [x] Shared credit limits per issuer, with cards grouped by issuer
+- [x] Statement reward box for HDFC and Scapia, filterable by year
+- [x] Gmail back-fill for a date range and issuer (ICICI 2023–2026)
+- [x] CRED bill-payment confirmation emails
+- [x] Analytics Overall tab across all years
+- [ ] Statement reward box for ICICI (figures are not in the PDF text layer)
+- [ ] Per-card available credit based on the shared limit
+- [ ] Confirm HDFC Nutrabay EMI (₹6,093, Jul 17) earns no points, as printed
+- [ ] SBI Cards support
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome.
+
+1. Fork the repo and create a branch.
+2. Add or update tests in `backend/tests/`.
+3. Run the test suite (see [Testing](#-testing)).
+4. Open a pull request with a clear description.
+
+Never include real statements, passwords, or account numbers in issues or pull requests.
 
 ---
 
 ## 📜 License
 
-Licensed under the MIT License. Contributions and PRs welcome!
+MIT. A `LICENSE` file still needs to be added to the repo with the full license text.
+
+---
+
+<p align="center">
+  Built for people who want to know exactly what their cards earned.<br/>
+  <a href="#-features">⬆ Back to top</a>
+</p>

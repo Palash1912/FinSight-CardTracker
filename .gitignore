@@ -36,8 +36,10 @@ htmlcov/
 # Docker
 docker-compose.override.yml
 
-# Storage (user data - never commit)
-storage/
+# Storage (user data - never commit). Anchored to data dirs so the
+# backend/app/storage/ code package is still tracked.
+/storage/
+/backend/storage/
 uploads/
 
 # Logs
@@ -46,3 +48,6 @@ logs/
 
 # Alembic
 alembic/versions/__pycache__/
+
+# Personal dev log (contains card details and a statement password reference)
+PROGRESS.md
