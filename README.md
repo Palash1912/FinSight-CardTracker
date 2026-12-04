@@ -91,6 +91,24 @@ Add screenshots to `docs/screenshots/` and link them here, for example:
 
 ---
 
+## 📸 Screenshots
+
+Screenshots use a demo account with made-up cards, merchants, and amounts.
+
+| Dashboard | Analytics |
+|---|---|
+| ![Dashboard with monthly trend and category split](docs/screenshots/dashboard.png) | ![Analytics with combined monthly spend per card](docs/screenshots/analytics.png) |
+
+| Cards | Sign in |
+|---|---|
+| ![Credit cards with limits and due dates](docs/screenshots/cards.png) | ![Sign-in page](docs/screenshots/login.png) |
+
+**Card × month heat map.** Darker cells mean higher spend for that card in that month.
+
+![Card by month heat map on the analytics page](docs/screenshots/analytics-heatmap.png)
+
+---
+
 ## 🖼️ How it works
 
 ```mermaid
@@ -212,6 +230,22 @@ docker compose exec backend alembic upgrade head
 - **Docker socket permission denied.** Check that your user can run `docker ps`.
 
 </details>
+
+---
+
+## 📧 Connect Gmail (optional)
+
+Gmail sync needs a Google OAuth client. You create it once, in your own Google Cloud project.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Gmail API**.
+2. Open **Google Auth Platform → Audience** (older consoles: **OAuth consent screen**). Set it to **External** and add the Gmail address you will sync as a **test user**.
+3. Open **Clients → Create client**. Choose type **Web application**.
+4. Under **Authorized redirect URIs**, add `http://localhost:3000/settings/gmail/callback`. It must match `GOOGLE_REDIRECT_URI` in `.env`.
+5. Copy the client ID and client secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`.
+6. Restart the backend so it reads the new values: `docker compose up -d`.
+7. In the app, open **Settings → Gmail** and connect your account. Approve the read-only Gmail permission when Google asks.
+
+> **Note:** while the consent screen is in **Testing**, Google expires the connection after about 7 days. Reconnect from Settings → Gmail when that happens. Publishing the app removes the expiry, but it is not needed for personal use.
 
 ---
 
