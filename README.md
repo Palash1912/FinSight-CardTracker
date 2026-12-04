@@ -94,6 +94,10 @@ Searches bank cardmember agreements and cites page numbers, for example `[HDFC M
 
 Screenshots use a demo account with made-up cards, merchants, and amounts.
 
+**Quick tour** (demo data, about 30 seconds):
+
+![FinSight AI demo: sign in, dashboard, cards, analytics heat map, rewards and assistant](docs/screenshots/demo.gif)
+
 | Dashboard | Analytics |
 |---|---|
 | ![Dashboard with monthly trend and category split](docs/screenshots/dashboard.png) | ![Analytics with combined monthly spend per card](docs/screenshots/analytics.png) |
