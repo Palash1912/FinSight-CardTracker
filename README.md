@@ -12,6 +12,16 @@
 > **Self-hostable and privacy-first.** Your statements and transactions stay on your machine.
 > Every reward figure comes from deterministic Python and SQL. No LLM does the arithmetic.
 
+What if your credit cards could tell you how to save more money?
+
+Managing multiple credit cards made me realise how fragmented personal financial insights can be.
+
+So, instead of managing another spreadsheet, I decided to build something myself.
+
+🚀 Introducing **FinSight AI**: your personal AI-powered credit card intelligence platform.
+
+A self-hostable, privacy-first platform that transforms credit card statements into actionable financial insights.
+
 ---
 
 ## 🧭 Contents
@@ -71,23 +81,12 @@ Answers questions with read-only deterministic tools. It never computes totals i
 </td>
 <td width="50%" valign="top">
 
-### 📚 Policy RAG
+### 📚 Policy search
 Searches bank cardmember agreements and cites page numbers, for example `[HDFC Millennia Circular, Page 2]`.
 
 </td>
 </tr>
 </table>
-
-<details>
-<summary><b>📸 Screens</b> (click to expand)</summary>
-
-Add screenshots to `docs/screenshots/` and link them here, for example:
-
-```markdown
-![Rewards: Monthly Earnings](docs/screenshots/rewards-monthly-earnings.png)
-```
-
-</details>
 
 ---
 
@@ -106,6 +105,14 @@ Screenshots use a demo account with made-up cards, merchants, and amounts.
 **Card × month heat map.** Darker cells mean higher spend for that card in that month.
 
 ![Card by month heat map on the analytics page](docs/screenshots/analytics-heatmap.png)
+
+| Rewards and cashback tracking | Pre-purchase card advisor |
+|---|---|
+| ![Rewards page with cashback and points by month](docs/screenshots/rewards.png) | ![Advisor recommending the best card for a purchase](docs/screenshots/purchase-recommendation.png) |
+
+**AI assistant.** Answers are built from your data by a fixed set of tools, so the numbers are not written by a language model. It works with AI turned off.
+
+![AI assistant answering a reward question](docs/screenshots/assistant.png)
 
 ---
 
@@ -158,7 +165,7 @@ flowchart TB
         PA[Statement parsers]
         AN[Analytics service]
         AI[Assistant tools]
-        RAG[Policy RAG]
+        RAG[Policy search]
     end
 
     DB[(PostgreSQL 16)]
@@ -345,7 +352,7 @@ docker compose exec backend python -m pytest tests -q
 | Payments and analytics | `tests/unit/test_payments_and_analytics.py` |
 | Gmail alerts and queries | `tests/unit/test_email_alerts*.py`, `test_email_service.py` |
 | AI assistant tools | `tests/unit/test_assistant.py` |
-| Document chunking and RAG | `tests/unit/test_documents.py` |
+| Document chunking and search | `tests/unit/test_documents.py` |
 | Export and security headers | `tests/unit/test_data_export.py` |
 | API: analytics, cards, statements | `tests/integration/` |
 
@@ -448,7 +455,7 @@ Never include real statements, passwords, or account numbers in issues or pull r
 
 ## 📜 License
 
-MIT. A `LICENSE` file still needs to be added to the repo with the full license text.
+MIT. See the [`LICENSE`](LICENSE) file for the full text.
 
 ---
 
