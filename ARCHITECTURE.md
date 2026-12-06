@@ -184,7 +184,7 @@ The dashboard calls these endpoints and shows the current calendar year for the 
 
 ## 10. AI assistant and policy search
 
-- **Assistant** (`assistant_service.py`): if `AI_ENABLED=true` and `OPENAI_API_KEY` is set, the model can call a fixed set of read-only tools (for example, "get spend for category X"). The tools run against your data and return numbers, and the model writes the answer. If AI is off, the assistant uses a rule-based advisor that answers from the same tools without calling an LLM.
+- **Assistant** (`assistant_service.py`, graph in `assistant_graph.py`): if `AI_ENABLED=true` and an LLM key is set, a LangGraph agent/tools loop lets the model call a fixed set of read-only tools (for example, "get spend for category X"). The tools run against your data and return numbers, and the model writes the answer. If AI is off, the assistant uses a rule-based advisor that answers from the same tools without calling an LLM.
 - **Policy search** (`policy_rag.py`): uploaded documents are split into chunks in `document_chunks`. Search ranks chunks by term relevance and returns page-cited passages. It does not use embeddings.
 
 ## 11. Data model

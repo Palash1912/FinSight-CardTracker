@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4o"
 
+    # Optional alternative provider: "openai" (default) or "perplexity" (Agent API)
+    llm_provider: str = "openai"
+    llm_api_key: str = ""
+    llm_model: str = ""
+
     # Google OAuth (Phase 7: Gmail statement ingestion)
     google_client_id: str = Field(
         default="",
